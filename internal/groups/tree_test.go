@@ -2,6 +2,7 @@ package groups
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/phansen314/jikido/internal/fault"
@@ -126,18 +127,19 @@ func TestMoveRefused(t *testing.T) {
 		id    int64
 		place Place
 		kind  string
+		says  string
 	}{
-		{"inside itself", 1, Place{Into: 1}, "conflict"},
-		{"inside a child", 1, Place{Into: 3}, "conflict"},
-		{"inside a grandchild", 1, Place{Into: 4}, "conflict"},
-		{"beside a descendant", 1, Place{After: 4}, "conflict"},
-		{"unknown group", 99, Place{Top: true}, "not-found"},
-		{"unknown parent", 1, Place{Into: 99}, "not-found"},
-		{"unknown sibling", 1, Place{Before: 99}, "not-found"},
+		{"inside itself", 1, Place{Into: 1}, "conflict", "can't move inside itself"},
+		{"inside a child", 1, Place{Into: 3}, "conflict", "group 1 can't move there: group 3 is inside it"},
+		{"inside a grandchild", 1, Place{Into: 4}, "conflict", "group 4 is inside it"},
+		{"beside a descendant", 1, Place{After: 4}, "conflict", "group 4 is inside it"},
+		{"unknown group", 99, Place{Top: true}, "not-found", "no group 99"},
+		{"unknown parent", 1, Place{Into: 99}, "not-found", "no group 99"},
+		{"unknown sibling", 1, Place{Before: 99}, "not-found", "no group 99"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			tree := sample(t)
-			if err := tree.Move(c.id, c.place); fault.Kind(err) != c.kind {
+			if err := tree.Move(c.id, c.place); fault.Kind(err) != c.kind || !strings.Contains(err.Error(), c.says) {
 				t.Errorf("got %v", err)
 			}
 			if got := shape(tree.Groups); got != shape(sample(t).Groups) {

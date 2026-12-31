@@ -191,7 +191,11 @@ func (t *Tree) Move(id int64, to Place) error {
 		}
 		within := &Tree{Groups: []*Group{g}}
 		if within.Find(target) != nil {
-			return fault.New("conflict", fault.Details{"rule": "inside-itself", "group": id}, "group %d can't move inside itself", id)
+			details := fault.Details{"rule": "inside-itself", "group": id}
+			if target == id {
+				return fault.New("conflict", details, "group %d can't move inside itself", id)
+			}
+			return fault.New("conflict", details, "group %d can't move there: group %d is inside it", id, target)
 		}
 	}
 

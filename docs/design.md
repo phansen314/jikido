@@ -26,8 +26,8 @@ Check current versions; don't rely on memory.
 ## Files
 Use the standard config and state locations: XDG on Linux, `~/Library/Application Support/jikido` on macOS. Several `jikido` processes can run at once, some of them started by the app, so take a lock, re-read, then write atomically. The app picks up changes made outside it. If a file is corrupt, stop and say so; never start again from empty.
 
-- `groups.json`, with the config: the user sets groups up, and they're worth backing up. Each group holds its subgroups, so its place in the file is its parent and order. `next_id` is above every ID ever given out. If the file is a symlink, write to what it points to, and keep the link.
-- `config.toml`, with the config. The user edits it, and jikido only reads it. A missing file means the defaults, and an unknown setting is a warning.
+- `groups.json`, with the config: the user sets groups up, and they're worth backing up. Each group holds its subgroups, so its place in the file is its parent and order. `next_id` is above every ID ever given out. If the file is a symlink, write to what it points to, and keep the link. A link to a missing file, or a field jikido doesn't know, stops it as a corrupt file does.
+- `config.toml`, with the config. The user edits it, and jikido only reads it. A missing file means the defaults, and an unknown setting is a warning. Paths in it are absolute, without `~`.
 - `lock`, with the state. Give up on it after 5 seconds.
 
 Settings, with defaults:
@@ -52,6 +52,8 @@ jikido due                                            # sessions due a bookmark 
 jikido bookmark <session>
 ```
 Each prints one line, in the form sesshin and koan use: `{"ok": true, "result": …, "warnings": []}`, or `{"ok": false, "error": {"kind", "message", "details"}, "warnings": []}`. The exit code is 0, 1 for a failure, or 2 for a usage error. Programs go by `kind`; `message` is for people.
+
+`sessions` gives each session's group, why an unfiled one is unfiled (never filed, set to none, its group is gone, or jikido's key holds something else), and whether it can be filed yet. A session whose liveness sesshin can't tell counts as live. sesshin's own warnings are passed on.
 
 Headless sessions (`claude -p`, and those started by other sessions) are never listed or counted.
 
