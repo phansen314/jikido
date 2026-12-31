@@ -1,6 +1,6 @@
 # jikido
 
-A desktop app and command line, in Kotlin, that organizes Claude Code sessions into nested groups and reminds the user before a session's prompt cache goes cold.
+A command line, in Go, and a desktop app, in Kotlin, that organizes Claude Code sessions into nested groups and reminds the user before a session's prompt cache goes cold.
 
 **Read [docs/design.md](docs/design.md) first.** It says what jikido does and every rule it keeps. If the code and the design disagree, stop and ask: don't pick one.
 
