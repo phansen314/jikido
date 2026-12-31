@@ -15,7 +15,7 @@ Check current versions; don't rely on memory.
 ## Groups
 **A session's group** is one key in its sesshin `extra`: `{"jikido": {"group": 41}}`. Write it with `sesshin update --extra-merge`, and leave other keys alone. The merge is shallow, so keep only jikido's own data under `jikido`. A session is in at most one group; a group can hold any number.
 
-**The groups** are in jikido's own file: ID, name, parent, order among siblings, and an optional bookmark command. IDs are integers and never reused, so renaming or moving a group touches no session.
+**The groups** are in jikido's own file: ID, name, parent, order among siblings, and an optional bookmark command. IDs are integers and never reused, so renaming or moving a group touches no session. Names are one line, and may repeat.
 
 **Unfiled** means no `jikido` key, a null group, or a group that no longer exists. Choosing no group writes `{"jikido": {"group": null}}`, so it can be told apart from never having been filed. A brand-new session can have a null `extra`, and `update` then fails with `no-sesshin-file`: show it as unfiled, and say it can't be filed yet.
 
