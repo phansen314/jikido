@@ -1,16 +1,16 @@
 # jikido: design
 
-`jikido` is a desktop app and command line, in Kotlin, that organizes my Claude Code sessions into nested groups and reminds me before a session's prompt cache goes cold. It's a local, single-user tool for Linux and macOS, in its own repo.
+`jikido` is a command line, in Go, and a desktop app, in Kotlin, that organizes my Claude Code sessions into nested groups and reminds me before a session's prompt cache goes cold. It's a local, single-user tool for Linux and macOS, in its own repo.
 
 It does one thing: keeps sessions in order and watches their clocks. `sesshin` (https://github.com/phansen314/sesshin) owns the sessions and the terminal. jikido manages no work: no tasks, statuses, due dates or notes. It never depends on koan or shingi; the only link is two commands in its config.
 
 kitty is the only terminal supported for now, on both Linux and macOS.
 
 ## Structure
-Kotlin, with Compose Multiplatform for desktop. Check current versions; don't rely on memory.
-- **core**: no UI dependency. Holds every rule below, and all calls to other programs.
-- **cli**: thin commands over core, printing JSON.
-- **app**: the Compose UI over core. It makes no decisions itself.
+- **CLI**: `jikido`, in Go. Holds every rule below, makes all calls to other programs, and prints JSON.
+- **App**: the window, in Kotlin with Compose Multiplatform for desktop. It runs `jikido` and nothing else, and makes no decisions itself.
+
+Check current versions; don't rely on memory.
 
 ## Groups
 **A session's group** is one key in its sesshin `extra`: `{"jikido": {"group": 41}}`. Write it with `sesshin update --extra-merge`, and leave other keys alone. The merge is shallow, so keep only jikido's own data under `jikido`. A session is in at most one group; a group can hold any number.
@@ -19,29 +19,42 @@ Kotlin, with Compose Multiplatform for desktop. Check current versions; don't re
 
 **Unfiled** means no `jikido` key, a null group, or a group that no longer exists. Choosing no group writes `{"jikido": {"group": null}}`, so it can be told apart from never having been filed. A brand-new session can have a null `extra`, and `update` then fails with `no-sesshin-file`: show it as unfiled, and say it can't be filed yet.
 
-**Deleting a group:** refuse while it has subgroups. Otherwise its sessions become unfiled; confirm first, with the count.
+**Deleting a group:** refuse while it has subgroups. Otherwise its sessions become unfiled, without being changed themselves; confirm first, with the count. `group delete` alone changes nothing and fails with `needs-confirmation`, giving the numbers of live and ended sessions. With `--yes` it deletes. If sesshin can't give the count, it fails.
+
+**If the groups file is lost,** old sessions still name their groups. So when jikido creates the file, IDs start above the highest group any session names.
 
 ## Files
-Use the standard config and state locations: XDG on Linux, `~/Library/Application Support/jikido` on macOS. The app and CLI can run at once, so take a lock, re-read, then write atomically. The app picks up changes the CLI makes. If a file is corrupt, stop and say so; never start again from empty.
+Use the standard config and state locations: XDG on Linux, `~/Library/Application Support/jikido` on macOS. Several `jikido` processes can run at once, some of them started by the app, so take a lock, re-read, then write atomically. The app picks up changes made outside it. If a file is corrupt, stop and say so; never start again from empty.
 
-Config, with defaults:
+- `groups.json`, with the config: the user sets groups up, and they're worth backing up. Each group holds its subgroups, so its place in the file is its parent and order. `next_id` is above every ID ever given out. If the file is a symlink, write to what it points to, and keep the link.
+- `config.toml`, with the config. The user edits it, and jikido only reads it. A missing file means the defaults, and an unknown setting is a warning.
+- `lock`, with the state. Give up on it after 5 seconds.
+
+Settings, with defaults:
 - `bookmark_command`: `/shingi:bookmark`, the text sent to a session
 - `bookmarks_command`: unset. I'll point it at shingi's `recipes/bookmarks/bookmarks.sh`
 - `lead_secs`: 90
 - `min_recache_tokens`: 50000
 - `notifications`: on
-- a path to sesshin, and extra `PATH` entries, since desktop apps often start with a short `PATH`
+- `sesshin`: `sesshin`, a name to find on `PATH` or an absolute path
+- `extra_path`: none. Directories to search before `PATH`, since desktop apps often start with a short `PATH`
 
 ## Commands
 ```
-jikido group list | create <name> [--parent <id>] | rename | move | delete
+jikido group list | create <name> [--parent <id>] | rename <id> <name>
+jikido group move <id> --parent <id>                  # or --top, --before <id>, --after <id>
+jikido group delete <id> [--yes]
 jikido group set <id> --bookmark-command <text>       # or --clear
-jikido sessions [--unfiled | --group <id>] [--all]    # --all includes ended ones
+jikido sessions [--unfiled | --group <id>] [--all]    # --all includes ended ones; --group leaves out subgroups
 jikido file <session> --group <id>                    # or --none; <session> can be self
 jikido new --group <id> --cwd <dir>                   # sesshin spawn, already filed
 jikido due                                            # sessions due a bookmark now
 jikido bookmark <session>
 ```
+Each prints one line, in the form sesshin and koan use: `{"ok": true, "result": …, "warnings": []}`, or `{"ok": false, "error": {"kind", "message", "details"}, "warnings": []}`. The exit code is 0, 1 for a failure, or 2 for a usage error. Programs go by `kind`; `message` is for people.
+
+Headless sessions (`claude -p`, and those started by other sessions) are never listed or counted.
+
 Measure the CLI's startup time and tell me.
 
 ## Bookmarks
@@ -86,14 +99,14 @@ This is how I'll decide whether to automate bookmarking. Append a JSON line with
 Don't build automatic bookmarking, or a setting for it.
 
 ## Calling other programs
-Use sesshin's commands, never its files. Pass arguments as a list, never through a shell. Ignore unknown JSON fields, and treat unknown values as "unknown". Use timeouts, keep calls off the UI thread, and never overlap polls.
+Use sesshin's commands, never its files. Pass arguments as a list, never through a shell. Ignore unknown JSON fields, and treat unknown values as "unknown". Use timeouts (10 seconds for sesshin), keep calls off the UI thread, and never overlap polls.
 
 ## Tests
-Test core and the CLI against a fake `sesshin`, a fake `bookmarks_command` and a fake clock, never my real sessions, config or state. Cover:
+Test the CLI against a fake `sesshin`, a fake `bookmarks_command` and a fake clock, never my real sessions, config or state. Cover:
 - filed, unfiled, set to none, missing-group and null-`extra` sessions
 - filing keeps other `extra` keys
 - group IDs aren't reused; a group can't move inside itself
-- the app and CLI writing at the same time
+- several `jikido` processes writing at the same time
 - each due rule on both sides of its limit, both cache lengths, and compaction
 - a bookmarked session isn't due again until a later turn ends, whether jikido sent the command or I ran it, and across a restart
 - a sent command that makes no bookmark, and both kinds of `send` failure
