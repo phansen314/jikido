@@ -78,7 +78,7 @@ Median of 30 runs, on Fedora 44 with 342 sessions recorded:
 ## Develop
 
 ```sh
-go test -race ./...
+go test -race -count=1 ./...
 ```
 
-Tests run a fake sesshin and use temporary directories. A test that reaches for the real `HOME`, or the `sesshin` on `PATH`, fails the run.
+`-count=1` matters: Go's test cache doesn't notice a change to the fake sesshin. Tests run that fake, and use temporary directories. A test that reaches for the real `HOME`, or the `sesshin` on `PATH`, fails the run.
