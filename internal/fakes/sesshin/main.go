@@ -11,11 +11,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -48,7 +48,7 @@ func main() {
 		fail("io", err.Error(), object{})
 	}
 	var sessions []object
-	if err := json.Unmarshal(data, &sessions); err != nil {
+	if err := decode(data, &sessions); err != nil {
 		fail("io", err.Error(), object{})
 	}
 
@@ -117,12 +117,12 @@ func update(file string, sessions []object, args []string) {
 		}
 	}
 	var merge object
-	if err := json.Unmarshal([]byte(args[2]), &merge); err != nil {
+	if err := decode([]byte(args[2]), &merge); err != nil {
 		fail("invalid-input", err.Error(), object{})
 	}
 	for _, s := range sessions {
-		id, _ := s["id"].(float64)
-		if strconv.Itoa(int(id)) != selector && s["session_id"] != selector && s["job"] != selector {
+		id, _ := s["id"].(json.Number)
+		if id.String() != selector && s["session_id"] != selector && s["job"] != selector {
 			continue
 		}
 		if why, ok := s["_file"].(string); ok {
@@ -145,6 +145,13 @@ func update(file string, sessions []object, args []string) {
 		return
 	}
 	fail("not-found", "no session matches "+args[0], object{"selectors": []string{args[0]}})
+}
+
+// decode keeps numbers as written, as sesshin does.
+func decode(data []byte, into any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	return dec.Decode(into)
 }
 
 func record(dir string) {
