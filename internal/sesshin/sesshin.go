@@ -62,6 +62,10 @@ func (s *Session) Filing(exists func(int64) bool) (int64, Filing) {
 	return id, filing
 }
 
+// maxGroup is the largest integer every JSON reader keeps exact. jikido never
+// gets near it, so a larger one isn't jikido's.
+const maxGroup = 1<<53 - 1
+
 // named is the group the session names, whether or not it exists.
 func (s *Session) named() (int64, Filing) {
 	raw, ok := s.Extra["jikido"]
@@ -80,7 +84,7 @@ func (s *Session) named() (int64, Filing) {
 		return 0, None
 	}
 	var id int64
-	if json.Unmarshal(group, &id) != nil || id < 1 {
+	if json.Unmarshal(group, &id) != nil || id < 1 || id > maxGroup {
 		return 0, Invalid
 	}
 	return id, Filed

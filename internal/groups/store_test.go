@@ -165,6 +165,24 @@ func TestSymlinkIsKept(t *testing.T) {
 	}
 }
 
+func TestUnwritableDirectory(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can write anywhere")
+	}
+	s := storeIn(t.TempDir())
+	text := `{"format":1,"next_id":1,"groups":[]}`
+	put(t, s, text)
+	dir := filepath.Dir(s.File)
+	os.Chmod(dir, 0o555)
+	defer os.Chmod(dir, 0o755)
+	if err := s.Change(first(1), create("a")); fault.Kind(err) != "io" {
+		t.Errorf("got %v", err)
+	}
+	if got, _ := os.ReadFile(s.File); string(got) != text {
+		t.Errorf("the file changed: %s", got)
+	}
+}
+
 func TestSeveralProcessesAtOnce(t *testing.T) {
 	dir := t.TempDir()
 	var procs []*exec.Cmd

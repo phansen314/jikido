@@ -39,6 +39,7 @@ func TestFilingOf(t *testing.T) {
 		{`{"jikido":{"group":4.5}}`, 0, Invalid},
 		{`{"jikido":{"group":-1}}`, 0, Invalid},
 		{`{"jikido":{"group":1e99}}`, 0, Invalid},
+		{`{"jikido":{"group":9223372036854775807}}`, 0, Invalid},
 	} {
 		var s Session
 		if err := json.Unmarshal([]byte(`{"extra":`+c.extra+`}`), &s); err != nil {

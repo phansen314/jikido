@@ -228,7 +228,8 @@ func TestDelete(t *testing.T) {
 func TestIDsAfterTheFileIsLost(t *testing.T) {
 	headless := session(3, "ended", in(9))
 	headless["headless"] = true
-	f := setup(t, session(1, "live", in(4)), session(2, "ended", in(7)), headless, session(4, "live", in("50")))
+	f := setup(t, session(1, "live", in(4)), session(2, "ended", in(7)), headless, session(4, "live", in("50")),
+		session(5, "live", in(int64(9223372036854775807))))
 	f.sesshin.Misbehave("fail")
 	f.fails("sesshin", "group", "create", "a")
 	if _, err := os.Stat(f.file("groups.json")); err == nil {
